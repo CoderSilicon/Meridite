@@ -1,0 +1,38 @@
+# Render Blueprint for meridite.
+# `sync: false` = you set secrets in the Render dashboard, not in git.
+services:
+  # ---- the signaling server (Web service) ----
+  - type: web
+    name: meridite
+    runtime: node
+    plan: free
+    buildCommand: npm install && npm run build
+    startCommand: npm start
+    healthCheckPath: /alive
+    region: oregon
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      # The in-app keep-alive uses this; Render sets it automatically,
+      # but setting it explicitly is harmless.
+      - key: RENDER_EXTERNAL_URL
+        value: https://meridite.onrender.com
+      # Keep-alive is provided by the cron job below; you can disable the
+      # in-app ping to avoid duplicate requests.
+      - key: KEEP_ALIVE
+        value: "false"
+
+  # ---- keep-alive cron (every 15 minutes) ----
+  # Pings the web service so Render doesn't spin it down for inactivity.
+  - type: cron
+    name: meridite-keepalive
+    runtime: node
+    schedule: "*/15 * * * *" # every 15 minutes
+    buildCommand: ""
+    startCommand: node cron/keep-alive.mjs
+    envVars:
+      - key: TARGET_URL
+        value: https://meridite.onrender.com
+      - key: HEALTH_PATH
+        value: /alive
